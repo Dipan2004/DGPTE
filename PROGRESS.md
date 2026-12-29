@@ -75,21 +75,35 @@ Real documents downloaded with `python -m dgpt.data fetch artifacts/local/raw 20
 
 | | S0 | L6 |
 |---|---|---|
-| final val loss (nats) | 6.479 | 5.182 |
-| final val bits/byte | 1.965 | 1.571 |
+| final training-time val loss (nats) — **Cosmopedia only**, first 64 val windows | 6.479 | 5.182 |
+| same, bits/byte | 1.965 | 1.571 |
 | final train loss | 6.196 | 5.171 |
 | median tokens/s | 20,971 | 5,986 |
 | peak memory GiB | 7.22 | 11.17 |
 | mean GPU utilisation | 96.7% | 95.1% |
 | skipped fp16 steps | 0 | 0 |
 
-- L6 val curve: 7.208 (25), 6.499 (50), 6.093 (75), 5.716 (100), 5.360 (125), 5.184 (150), 5.182 (152).
+- L6 training-time val curve (Cosmopedia-only windows, see M8): 7.208 (25), 6.499 (50), 6.093 (75), 5.716 (100), 5.360 (125), 5.184 (150), 5.182 (152).
   S0: 7.804, 7.396, 7.092, 6.854, 6.602, 6.480, 6.479.
 - L6 run survived a chunk boundary (resume at step 55) and a lost notebook connection (trainer kept running).
 - **Interpretation limits:** equal tokens, not equal compute (L6 ≈1.86x FLOPs, 3.5x wall time); one seed; LR untuned;
   debug budget. This validates the pipeline; it is not evidence for or against the Loop hypothesis.
 - L6 is 3.5x slower per token than S0 against a 1.86x FLOP ratio while the GPU stays ~95% busy → kernels, not launch
   idle time; Stage 7p profiling (`dgpt/profiling.py`) pending.
+
+### M8 — Profiling (Stage 7p) and evaluation (Stage 8) analysis — DONE; two defects found
+Full analysis: `reports/S0_L6_COMPARATIVE_ANALYSIS.md`.
+- Valid (CUDA events): per micro-step S0 (mb 16) forward 246.3 / backward 561.8 / optimizer 6.4 ms; L6 (mb 8)
+  444.0 / 954.2 / 6.5 ms → 49.7 vs 171.5 µs per token (3.45x). L6 forward: prelude 32.5, passes 77.4 / 123.2 / 122.9,
+  coda 57.0, head+loss 29.8 ms. Cross-pass messages cost 91.3 ms = 20.6% of L6 forward.
+- **Defect 1:** profiler kernel statistics (GPU busy 0.0%, 0 launches, empty top-10) are an instrumentation error:
+  the repeating profiler schedule cleared the recorded cycle. Fix pending approval (`repeat=1`).
+- **Defect 2:** the eval "all" set (first 256 val windows) is 54/27/19% Cosmopedia/FineMath/FineWeb, not the mixture;
+  training-time val curves were Cosmopedia only. S0-vs-L6 comparisons are still valid (identical windows). Fix pending
+  approval (stratified val windows).
+- Stage 8 per source (64 windows each), S0 → L6 loss: Cosmopedia 6.479 → 5.182, FineMath 6.090 → 5.100,
+  FineWeb-Edu 6.117 → 5.105; mixture-weighted estimate 6.163 → 5.115 (bpb 2.157 → 1.790).
+- L6 loss vs passes (Cosmopedia): 1: 5.450, 2: 5.205, 3: 5.182, 4: 5.187.
 
 ## Blockers
 - None for code. Persistence across Colab runtimes needs an HF write token (Stage 2b) because Drive cannot mount.
