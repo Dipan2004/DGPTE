@@ -11,6 +11,7 @@ NeMo (their read-out and gate formulas are unpublished, G-01..G-04). Choices not
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import math
 from pathlib import Path
@@ -21,6 +22,19 @@ import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Profiling hooks (dgpt/profile.py). Both are inert unless set: no effect on numerics or on normal training.
+PROBE = None          # callable(region_name) at region boundaries of the forward pass
+PROFILE_LABELS = False  # wrap AttnRes mixing / message read / gate in torch.profiler.record_function
+
+
+def _mark(name: str):
+    if PROBE is not None:
+        PROBE(name)
+
+
+def _label(name: str):
+    return torch.profiler.record_function(name) if PROFILE_LABELS else contextlib.nullcontext()
 
 
 def _calc():
@@ -126,7 +140,8 @@ class AttnResMix(nn.Module):
         self.eps = eps
 
     def forward(self, normed: list[torch.Tensor]) -> torch.Tensor:
-        return _mix(normed, self.key_norm.weight * self.query)
+        with _label("attnres_mix"):
+            return _mix(normed, self.key_norm.weight * self.query)
 
 
 class Layer(nn.Module):
@@ -175,8 +190,9 @@ class Controller(nn.Module):
         self.eps = eps
 
     def forward(self, h, m):
-        u = self.down(torch.cat([rms(h, self.eps), m], -1))
-        return (2 * torch.sigmoid(self.f(u).float()) * h.float() + self.g(u).float() * m).type_as(h)
+        with _label("msg_gate"):
+            u = self.down(torch.cat([rms(h, self.eps), m], -1))
+            return (2 * torch.sigmoid(self.f(u).float()) * h.float() + self.g(u).float() * m).type_as(h)
 
 
 class VectorGate(nn.Module):
@@ -187,7 +203,8 @@ class VectorGate(nn.Module):
         self.g = nn.Parameter(torch.zeros(d))
 
     def forward(self, h, m):
-        return (h.float() + self.g * m).type_as(h)
+        with _label("msg_gate"):
+            return (h.float() + self.g * m).type_as(h)
 
 
 class MessageSites(nn.Module):
@@ -201,7 +218,8 @@ class MessageSites(nn.Module):
         self.gates = nn.ModuleList(Controller(d, rank, eps) if gate == "lowrank" else VectorGate(d) for _ in range(sites))
 
     def read(self, j, bank_n):  # bank_n: list of RMS-normalised fp32 states of the previous pass
-        return _mix(bank_n, self.key_gains[j] * self.queries[j])
+        with _label("msg_read"):
+            return _mix(bank_n, self.key_gains[j] * self.queries[j])
 
 
 class BoundMessages:
@@ -312,12 +330,16 @@ class DGPT(nn.Module):
     def hidden(self, ids: torch.Tensor, passes: int | None = None) -> torch.Tensor:
         T = ids.shape[1]
         cos, sin = self.cos[:T], self.sin[:T]
+        _mark("start")
         x = self.embed(ids)
         emb_n = [rms(x)] if self.attnres else None
+        _mark("embed")
         if self.m["type"] == "standard":
             x, _, _ = self._segment(self.layers, x, cos, sin, fixed_n=emb_n)
+            _mark("layers")
             return self.final_norm(x)
         x, _, pre_n = self._segment(self.prelude, x, cos, sin, fixed_n=emb_n)
+        _mark("prelude")
         e = self.prelude_norm(x) if hasattr(self, "prelude_norm") else x.float()
         fixed_n = emb_n + pre_n if self.attnres else None
         pass_n, prev_bank, h = [], None, e
@@ -342,7 +364,9 @@ class DGPT(nn.Module):
             else:
                 h = out
             prev_bank = bank
+            _mark(f"pass{p}")
         x, _, _ = self._segment(self.coda, h, cos, sin, fixed_n=fixed_n + pass_n if self.attnres else None)
+        _mark("coda")
         return self.final_norm(x)
 
     def logits(self, x: torch.Tensor) -> torch.Tensor:
@@ -365,6 +389,7 @@ class DGPT(nn.Module):
             args = (x[i:i + chunk], t[i:i + chunk])
             total = total + (checkpoint(chunk_loss, *args, use_reentrant=False) if torch.is_grad_enabled()
                              else chunk_loss(*args))
+        _mark("head_loss")
         return total / n
 
     # ------------------------------------------------------------------ utilities

@@ -226,3 +226,24 @@ def test_standard_mixing_equivalent_to_reference(arm, monkeypatch):
 @pytest.mark.parametrize("arm", ["L1", "L3", "L4", "L5", "L6", "L7", "L8", "L9"])
 def test_loop_mixing_equivalent_to_reference(arm, monkeypatch):
     mix_equivalent(arm, monkeypatch)
+
+
+def test_standard_and_loop_profiling_marks_and_labels_are_inert_and_ordered():
+    x = ids(1)
+    for arm, regions in [("S0", ["start", "embed", "layers", "head_loss"]),
+                         ("L6", ["start", "embed", "prelude", "pass0", "pass1", "pass2", "coda", "head_loss"])]:
+        m = small(arm)
+        base = m(x, x.roll(-1, 1)).item()
+        seen = []
+        M.PROBE, M.PROFILE_LABELS = seen.append, True
+        try:
+            with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU]) as prof:
+                probed = m(x, x.roll(-1, 1)).item()
+        finally:
+            M.PROBE, M.PROFILE_LABELS = None, False
+        assert seen == regions and probed == base
+        counts = {e.key: e.count for e in prof.key_averages() if e.key in ("attnres_mix", "msg_read", "msg_gate")}
+        if arm == "L6":   # 16 layers x 2 sublayers + 8 core x 2 extra passes x 2 = 64 mixes; 2 passes x 8 x 2 sites reads
+            assert counts == {"attnres_mix": 64, "msg_read": 32, "msg_gate": 32}, counts
+        else:
+            assert counts == {}

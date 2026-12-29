@@ -69,5 +69,15 @@ Real documents downloaded with `python -m dgpt.data fetch artifacts/local/raw 20
 - Stage 6 now falls back mb 8 → 8 + activation checkpointing → 4 + ckpt → 2 + ckpt; Stage 7 uses the measured choice.
 - Tests: 52/52 Python + 7/7 Rust (CPU).
 
+### M7 — Colab T4 pilot training (Phase 0 debug budget, 20M tokens per arm, commit 0987f42) — S0 DONE, L6 RUNNING
+- Stage 6 L6 after the mixing fix: micro-batch 8, no activation checkpointing, peak **10.96 GiB**, params 30,736,256 =
+  calculator, initial loss 9.680, 291/340 tensors updated at step 1 (message gate projections start exactly closed).
+- **S0** 152/152 steps, 19,922,944 tokens: train loss 9.750 → 6.196, val loss 6.479, **val bpb 1.965**; median
+  **20,971 tok/s**; peak 7.22 GiB; 0 skipped fp16 steps; mean GPU utilisation 96.7%.
+- **L6** (in progress when last read): 80/152 steps, **~5,985 tok/s** (21.9 s per optimizer step), peak 11.17 GiB;
+  val loss at step 75 = 6.093 (S0 at step 75: 7.092). Chunked run resumed correctly from step_000055.
+- L6 is 3.5x slower per token than S0 against a 1.86x FLOP ratio → profiling (Stage 7p, `dgpt/profiling.py`) added
+  before any optimisation. Not a capability result: one seed, untuned LR, 20M tokens.
+
 ## Blockers
 - None for code. Persistence across Colab runtimes needs an HF write token (Stage 2b) because Drive cannot mount.
