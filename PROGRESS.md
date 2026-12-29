@@ -125,5 +125,13 @@ Measured (one micro-step, ctx 1024, fp16 autocast, fused AdamW):
 - [Hypothesis, supported by kernel durations] the dominant kernels are bandwidth-bound: ~90-100 µs each ≈ one read+write
   pass over a 12.6 MB fp32 B×T×d tensor at the T4's ~320 GB/s.
 
+### M10 — Research-gap and optimisation study — DONE (no code changes)
+`reports/DGPT_RESEARCH_GAP_AND_OPTIMISATION_STUDY.md`. Finding: Phase 0 predicted the bottleneck (memory traffic and
+kernels, ATTENTION_RESIDUALS_RESEARCH §3) and documented unexecuted measures (torch.compile test, stratified 10M val,
+window-level 80/15/5 interleave, LR sweep), but had no fix. New research: AttnRes paper Algorithm 1 (two-phase, exact),
+NeMo Inkling 2 source (resolves G-01..G-04; L6 differs in gate form, sites, 1/sqrt(d) scale, output query), ART #1273
+fused AttnRes / message gates on Inkling 2 training (6.13x / 2.84x per kernel, H200). Ranked plan: O1 batched message
+reads → O2 cat-free gate → O3 two-phase AttnRes → O4 torch.compile test.
+
 ## Blockers
 - None for code. Persistence across Colab runtimes needs an HF write token (Stage 2b) because Drive cannot mount.

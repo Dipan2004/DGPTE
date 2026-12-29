@@ -20,6 +20,8 @@
 | [Cross-Document Consistency Audit](reports/CONSISTENCY_AUDIT_REPORT.md) | Date: 2026-12-25 · Method: automated checks (`scripts/validation/run_all_checks.py`) plus a manual read of every number against `research/calculations/outputs/calc_report.txt` and the YAML configs. |
 | [DGPT Phase 0 Final Research Report](reports/DGPT_PHASE0_FINAL_RESEARCH_REPORT.md) | Date: 2026-12-25 · Status: COMPLETE WITH UNRESOLVED ITEMS · Nothing has been implemented or trained. |
 | [Phase 0 Approval Checklist](reports/PHASE_0_APPROVAL_CHECKLIST.md) | Phase 0 status: COMPLETE WITH UNRESOLVED ITEMS. |
+| [S0 vs L6 Comparative Analysis](reports/S0_L6_COMPARATIVE_ANALYSIS.md) | Phase 1 (2026-12-29): measured 20M-token T4 pilot, profiling and evaluation of S0 and L6; two methodology defects found. |
+| [Research Gap and Optimisation Study](reports/DGPT_RESEARCH_GAP_AND_OPTIMISATION_STUDY.md) | Phase 1 (2026-12-29): which current problems Phase 0 already solved; Inkling 2 Mini from NeMo source; AttnRes two-phase computation; ranked L6 optimisation roadmap. |
 
 ## 01 Project foundation
 
