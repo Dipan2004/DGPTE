@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Large artifacts: never commit
+data/
+datasets/
+shards/
+*.bin
+*.npy
+*.parquet
+*.arrow
+checkpoints/
+experiments/
+outputs_remote/
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.tar
+*.zip
+
+# Logs and trackers
+logs/
+wandb/
+runs/
+*.log
+
+# Secrets
+.env
+*.env
+kaggle.json
+**/secrets/
+hf_token*
+*.token
+credentials*.json
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Rust build output and regenerable tokenizer benchmark data
+target/
+research/benchmarks/tokenizer_bench/corpus/*.jsonl
+research/benchmarks/tokenizer_bench/artifacts/
+
+# Keep Phase 0 calculator outputs (small, reproducible)
+!research/calculations/outputs/
+
+# Phase 1+ local artifacts
+.graphify_python
+graphify-out/cache/
+graphify-out/memory/
+*.bin
+tokenizer/target/
+artifacts/
+dist/

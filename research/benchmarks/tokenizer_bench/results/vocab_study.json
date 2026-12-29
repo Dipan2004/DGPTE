@@ -1,0 +1,62 @@
+{
+ "8192": {
+  "code": {
+   "bytes_per_token": 3.560218569922137,
+   "bytes_per_1024_window": 3645.663815600268,
+   "tokens_per_word": 2.4695001739533806,
+   "pct_words_ge3_tokens": 27.922416792299664
+  },
+  "multi": {
+   "bytes_per_token": 1.7355444032293257,
+   "bytes_per_1024_window": 1777.1974689068295,
+   "tokens_per_word": 7.5537403267411865,
+   "pct_words_ge3_tokens": 91.22957867583835
+  },
+  "prose": {
+   "bytes_per_token": 3.356906667649145,
+   "bytes_per_1024_window": 3437.4724276727243,
+   "tokens_per_word": 1.8978883901706076,
+   "pct_words_ge3_tokens": 19.365558796585546
+  }
+ },
+ "16384": {
+  "code": {
+   "bytes_per_token": 3.7984862604268472,
+   "bytes_per_1024_window": 3889.6499306770916,
+   "tokens_per_word": 2.2991128377594805,
+   "pct_words_ge3_tokens": 25.45227878928447
+  },
+  "multi": {
+   "bytes_per_token": 2.1247495659142515,
+   "bytes_per_1024_window": 2175.7435554961935,
+   "tokens_per_word": 6.213241616509029,
+   "pct_words_ge3_tokens": 86.84436801375752
+  },
+  "prose": {
+   "bytes_per_token": 3.5542604587841304,
+   "bytes_per_1024_window": 3639.5627097949496,
+   "tokens_per_word": 1.7790264899900725,
+   "pct_words_ge3_tokens": 16.764855821013374
+  }
+ },
+ "32768": {
+  "code": {
+   "bytes_per_token": 3.955082238788309,
+   "bytes_per_1024_window": 4050.0042125192285,
+   "tokens_per_word": 2.199060651745332,
+   "pct_words_ge3_tokens": 23.938884378986433
+  },
+  "multi": {
+   "bytes_per_token": 2.6018972849198563,
+   "bytes_per_1024_window": 2664.342819757933,
+   "tokens_per_word": 5.177128116938951,
+   "pct_words_ge3_tokens": 80.99742046431642
+  },
+  "prose": {
+   "bytes_per_token": 3.6753446870991424,
+   "bytes_per_1024_window": 3763.552959589522,
+   "tokens_per_word": 1.709622026056859,
+   "pct_words_ge3_tokens": 15.41716655614797
+  }
+ }
+}

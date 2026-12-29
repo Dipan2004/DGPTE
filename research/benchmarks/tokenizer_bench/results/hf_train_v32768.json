@@ -1,0 +1,1 @@
+{"artifact_sha256":"3b07912b8dd2780325427cddb5759aae56dbcf0ad1619af189cf933c909d9350","engine":"hf-tokenizers-0.22.2","peak_rss_mb":234.39453125,"task":"train","threads":2,"train_bytes":45667991,"train_s":6.762392533,"vocab":32768}

@@ -1,0 +1,4 @@
+# Phase 0 only: calculations and validation scripts. Training dependencies are specified
+# in docs/10_implementation_blueprint/SYSTEM_DESIGN.md and pinned in Phase 2.
+PyYAML>=6.0
+jsonschema>=4.20

@@ -1,0 +1,28 @@
+{
+  "seed": 20261228,
+  "heldout_fraction": 0.05,
+  "python": "3.13.18",
+  "note": "PROXY corpus; not the DGPT pretraining mix",
+  "domains": {
+    "prose": {
+      "docs": 41195,
+      "heldout_docs": 2059,
+      "train_bytes": 35493874,
+      "heldout_bytes": 1822280
+    },
+    "code": {
+      "docs": 541,
+      "heldout_docs": 27,
+      "train_bytes": 9967519,
+      "heldout_bytes": 334244
+    },
+    "multi": {
+      "docs": 18,
+      "heldout_docs": 1,
+      "train_bytes": 206598,
+      "heldout_bytes": 15908
+    }
+  },
+  "train_sha256": "9fc0f49d0b38edfd4211f0a2bd4621fff72d14ddbbfc7f19d9cf4e398725c1f7",
+  "heldout_sha256": "5cc779cbbd72e499a667e90d2bb5b01076985612966af358536b0647ba6c4248"
+}

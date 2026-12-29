@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dgpt/model_config.schema.json",
+  "title": "DGPT model + training configuration",
+  "type": "object",
+  "required": ["name", "status", "model"],
+  "properties": {
+    "name": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+    "status": {"enum": ["proposed", "approved", "frozen"]},
+    "experiment_id": {"type": "string"},
+    "model": {
+      "type": "object",
+      "required": ["type", "vocab_size", "d_model", "n_heads", "n_kv_heads", "head_dim", "ffn_type", "ffn_dim",
+                   "norm", "qk_norm", "positional", "rope_theta", "context_length", "tie_embeddings", "logit_softcap"],
+      "properties": {
+        "type": {"enum": ["standard", "loop"]},
+        "vocab_size": {"type": "integer", "minimum": 256, "maximum": 65535, "multipleOf": 64},
+        "d_model": {"type": "integer", "multipleOf": 64},
+        "n_layers": {"type": "integer", "minimum": 1},
+        "n_heads": {"type": "integer", "minimum": 1},
+        "n_kv_heads": {"type": "integer", "minimum": 1},
+        "head_dim": {"type": "integer", "multipleOf": 8},
+        "ffn_type": {"enum": ["swiglu"]},
+        "ffn_dim": {"type": "integer", "multipleOf": 16},
+        "norm": {"enum": ["rmsnorm"]},
+        "norm_eps": {"type": "number", "exclusiveMinimum": 0},
+        "qk_norm": {"type": "boolean"},
+        "positional": {"enum": ["rope"]},
+        "rope_theta": {"type": "number", "exclusiveMinimum": 0},
+        "context_length": {"type": "integer", "minimum": 64},
+        "tie_embeddings": {"type": "boolean"},
+        "logit_softcap": {"type": ["number", "null"]},
+        "bias": {"const": false},
+        "dropout": {"type": "number", "minimum": 0, "maximum": 1},
+        "prelude_layers": {"type": "integer", "minimum": 0},
+        "core_layers": {"type": "integer", "minimum": 1},
+        "passes": {"type": "integer", "minimum": 1, "maximum": 8},
+        "coda_layers": {"type": "integer", "minimum": 0},
+        "pass_state": {"enum": ["restart", "carry", "parcae"]},
+        "prelude_norm": {"type": "boolean"},
+        "pass_embedding": {"type": "boolean"},
+        "messages": {
+          "type": "object",
+          "required": ["enabled"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "sites": {"enum": [2, 4]},
+            "bank_every_layers": {"type": "integer", "minimum": 1},
+            "gate": {"enum": ["lowrank", "vector"]},
+            "gate_rank": {"type": "integer", "minimum": 1},
+            "gate_init": {"enum": ["closed"]}
+          }
+        },
+        "attnres": {
+          "type": "object",
+          "required": ["enabled"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "layers_per_block": {"type": "integer", "minimum": 1},
+            "normalize_values": {"type": "boolean"},
+            "query_init": {"enum": ["zero"]}
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "standard"}}}, "then": {"required": ["n_layers"]}},
+        {"if": {"properties": {"type": {"const": "loop"}}},
+         "then": {"required": ["prelude_layers", "core_layers", "passes", "coda_layers", "pass_state", "messages", "attnres"]}}
+      ]
+    },
+    "train": {"type": "object"}
+  }
+}

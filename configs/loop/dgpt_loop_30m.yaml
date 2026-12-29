@@ -1,0 +1,47 @@
+# DGPT Loop 30M — PROPOSED candidate configuration (experiment L6). Not trained.
+# Message read-out, gate form and injection sites are DGPT PROPOSALS: Inkling 2 Mini
+# does not publish them (docs/02_research/INKLING2_TECHNICAL_AUDIT.md).
+name: dgpt_loop_30m
+status: proposed
+experiment_id: L6
+model:
+  type: loop
+  vocab_size: 16384
+  d_model: 384
+  n_heads: 6
+  n_kv_heads: 2
+  head_dim: 64
+  ffn_type: swiglu
+  ffn_dim: 960
+  norm: rmsnorm
+  norm_eps: 1.0e-5
+  qk_norm: true
+  positional: rope
+  rope_theta: 10000
+  context_length: 1024
+  tie_embeddings: true
+  logit_softcap: 30.0
+  bias: false
+  dropout: 0.0
+  prelude_layers: 4
+  core_layers: 8
+  passes: 3
+  coda_layers: 4
+  pass_state: restart          # restart | carry | parcae
+  prelude_norm: true
+  pass_embedding: true
+  messages:
+    enabled: true
+    sites: 2                   # 2 = attention input + FFN input; 4 = Q, K, V, FFN inputs (L9)
+    bank_every_layers: 4       # bank = pass input + state after every 4 core layers (3 sources)
+    gate: lowrank              # lowrank | vector (ungated control, L8)
+    gate_rank: 16
+    gate_init: closed          # gain exactly 0, forget exactly 1 at step 0
+  attnres:
+    enabled: true
+    layers_per_block: 4
+    normalize_values: true
+    query_init: zero
+train:
+  inherit: ../standard/dgpt_standard_30m.yaml   # identical training section; LR from its own sweep
+  micro_batch_sequences: 8     # mb 16 is estimated at ~17.5 GiB (does not fit a T4); same global batch via accumulation

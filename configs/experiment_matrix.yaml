@@ -1,0 +1,69 @@
+# DGPT Phase 0 experiment matrix — PROPOSED. Each arm = base config + overrides.
+# Parameter counts and FLOPs for every arm are produced by research/calculations/dgpt_calc.py.
+# Tier 1 arms are the minimum study; Tier 2 run only if budget allows (docs/08_evaluation/ABLATION_STUDY_PLAN.md).
+arms:
+  S0:
+    title: Standard baseline
+    tier: 1
+    base: standard/dgpt_standard_30m.yaml
+    overrides: {}
+  S1:
+    title: Standard + Attention Residuals (control)
+    tier: 2
+    base: standard/dgpt_standard_30m.yaml
+    overrides: {attnres: {enabled: true, layers_per_block: 4, normalize_values: true, query_init: zero}}
+  L1:
+    title: Basic recurrent (carry state, nothing else)
+    tier: 1
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {pass_state: carry, prelude_norm: false, pass_embedding: false, messages: {enabled: false}, attnres: {enabled: false}}
+  L1b:
+    title: Carry with Parcae stable injection
+    tier: 2
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {pass_state: parcae, pass_embedding: false, messages: {enabled: false}, attnres: {enabled: false}}
+  L2:
+    title: Restart from prelude, no communication (sanity control)
+    tier: 2
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {pass_embedding: false, messages: {enabled: false}, attnres: {enabled: false}}
+  L3:
+    title: Restart + gated cross-pass messages
+    tier: 1
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {pass_embedding: false, attnres: {enabled: false}}
+  L4:
+    title: Carry + Attention Residuals
+    tier: 2
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {pass_state: carry, pass_embedding: false, messages: {enabled: false}}
+  L5:
+    title: Restart + messages + Attention Residuals
+    tier: 1
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {pass_embedding: false}
+  L6:
+    title: Full candidate (L5 + pass embedding)
+    tier: 1
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {}
+  L7:
+    title: Full candidate with carry instead of restart
+    tier: 1
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {pass_state: carry}
+  L8:
+    title: Full candidate with ungated messages (per-channel zero-init gain)
+    tier: 2
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {messages: {enabled: true, sites: 2, bank_every_layers: 4, gate: vector, gate_init: closed}}
+  L9:
+    title: Full candidate with 4 injection sites (Q, K, V, FFN)
+    tier: 2
+    base: loop/dgpt_loop_30m.yaml
+    overrides: {messages: {enabled: true, sites: 4, bank_every_layers: 4, gate: lowrank, gate_rank: 8, gate_init: closed}}
+  R32:
+    title: Reference ceiling — untied 32-layer Standard (same per-token FLOPs as Loop)
+    tier: 2
+    base: standard/dgpt_standard_30m.yaml
+    overrides: {n_layers: 32}

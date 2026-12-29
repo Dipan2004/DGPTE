@@ -1,0 +1,1 @@
+{"engine": "python-tokenizers-1.0.1", "docs": 39667, "bytes": 45667991, "tokens": 12828983, "encode_s": 0.6312407489999714, "encode_MB_per_s": 72.34639251719484, "decode_s": 0.3424567829999887, "decode_MB_per_s": 133.35402674737355, "roundtrip_failures": 0, "ids_sha256": "4f61d0f43db91f6f20a8893b074c31c007cc09d111ca22d19625a8fd51884df3", "peak_rss_mb": 598.29296875}

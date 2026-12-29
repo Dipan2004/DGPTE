@@ -1,0 +1,42 @@
+# DGPT Standard 30M — PROPOSED configuration (Phase 0). Not trained.
+# Parameter count is computed by research/calculations/dgpt_calc.py from this file.
+name: dgpt_standard_30m
+status: proposed
+model:
+  type: standard
+  vocab_size: 16384          # D1: custom byte-level BPE; see docs/05_data_engineering/TOKENIZER_DESIGN.md
+  d_model: 384
+  n_layers: 16
+  n_heads: 6
+  n_kv_heads: 2
+  head_dim: 64
+  ffn_type: swiglu
+  ffn_dim: 960
+  norm: rmsnorm
+  norm_eps: 1.0e-5
+  qk_norm: true
+  positional: rope
+  rope_theta: 10000
+  context_length: 1024
+  tie_embeddings: true
+  logit_softcap: 30.0
+  bias: false
+  dropout: 0.0
+  attnres:
+    enabled: false
+train:
+  precision: fp16_amp          # T4 has no bf16; GradScaler required
+  optimizer: adamw
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+  weight_decay: 0.01           # SmolLM2-135M official value; see OPTIMIZER_AND_SCHEDULER.md
+  lr_sweep: [1.0e-3, 2.0e-3, 4.0e-3]
+  schedule: wsd
+  warmup_steps: 200
+  decay_fraction: 0.2
+  decay_shape: one_minus_sqrt  # Hägele et al. 2024; linear is the fallback
+  min_lr: 0.0
+  grad_clip: 1.0
+  global_batch_sequences: 128     # 131,072 tokens per optimizer step
+  micro_batch_sequences: 16
+  seed: 1337

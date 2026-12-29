@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dgpt/experiment_record.schema.json",
+  "title": "DGPT experiment record (one per training run, written by the trainer in Phase 2+)",
+  "type": "object",
+  "required": ["run_id", "experiment_id", "config_sha256", "git_commit", "tokenizer_sha256", "data_manifest_sha256",
+               "seed", "status", "unique_params", "train_flops_per_token", "tokens_target"],
+  "properties": {
+    "run_id": {"type": "string", "pattern": "^run_[0-9]{3,}_[a-z0-9]+_[a-z0-9]+_s[0-9]+$"},
+    "experiment_id": {"type": "string"},
+    "config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "git_commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+    "tokenizer_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "data_manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "seed": {"type": "integer"},
+    "status": {"enum": ["planned", "running", "interrupted", "completed", "diverged", "abandoned"]},
+    "unique_params": {"type": "integer"},
+    "executed_param_applications": {"type": "integer"},
+    "train_flops_per_token": {"type": "number"},
+    "tokens_target": {"type": "integer"},
+    "tokens_seen": {"type": "integer"},
+    "gpu_hours_measured": {"type": "number"},
+    "peak_memory_gib_measured": {"type": "number"},
+    "tokens_per_second_measured": {"type": "number"},
+    "final_val_bpb": {"type": "number"},
+    "events": {"type": "array", "items": {"type": "object", "required": ["step", "kind"],
+      "properties": {"step": {"type": "integer"}, "kind": {"enum": ["resume", "loss_spike", "rollback", "lr_change", "divergence", "note"]}, "detail": {"type": "string"}}}},
+    "notes": {"type": "string"}
+  }
+}

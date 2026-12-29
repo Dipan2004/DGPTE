@@ -1,0 +1,1 @@
+{"artifact_sha256":"0928d88bc363708f6d0bb6f02579f2b0515c75c0c2a66e40050b5ae82828eb99","engine":"custom-bpe","peak_rss_mb":157.671875,"task":"train","threads":2,"train_bytes":45667991,"train_s":3.286149852,"vocab":16384}

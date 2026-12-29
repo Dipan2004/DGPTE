@@ -1,0 +1,14 @@
+arm,tier,title,unique_params,param_diff_pct_vs_S0,layer_applications,executed_param_applications,train_gflop_per_token
+S0,1,Standard baseline,30292352,0.0,16,30292352,0.2194
+S1,2,Standard + Attention Residuals (control),30316928,0.08,16,30316928,0.2202
+L1,1,"Basic recurrent (carry state, nothing else)",30292352,0.0,32,54292864,0.4011
+L1b,2,Carry with Parcae stable injection,30293888,0.01,32,54294400,0.4011
+L2,2,"Restart from prelude, no communication (sanity control)",30292736,0.0,32,54293248,0.4011
+L3,1,Restart + gated cross-pass messages,30710528,1.38,32,55128832,0.4062
+L4,2,Carry + Attention Residuals,30317312,0.08,32,54342400,0.4037
+L5,1,Restart + messages + Attention Residuals,30735104,1.46,32,55177984,0.4089
+L6,1,Full candidate (L5 + pass embedding),30736256,1.47,32,55179136,0.4089
+L7,1,Full candidate with carry instead of restart,30736256,1.47,32,55179136,0.4089
+L8,2,Full candidate with ungated messages (per-channel zero-init gain),30336896,0.15,32,54380416,0.4042
+L9,2,"Full candidate with 4 injection sites (Q, K, V, FFN)",30760832,1.55,32,55228288,0.4093
+R32,2,Reference ceiling — untied 32-layer Standard (same per-token FLOPs as Loop),54292864,79.23,32,54292864,0.4011

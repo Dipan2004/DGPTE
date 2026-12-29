@@ -1,0 +1,15 @@
+component,nanoGPT_gpt2_124M,SmolLM2_135M,Inkling2_Mini,Parcae,OpenMythos,DGPT_Standard_S0,DGPT_Loop_L6
+type,dense decoder,dense decoder,looped MoE decoder,looped dense decoder,looped MoE decoder (speculative),dense decoder,looped dense decoder
+parameters,124M,134.5M,26.4B total,140M-1.3B,configurable,"30,292,352","30,736,256"
+layers_stored_applied,12/12,30/30,24/48,not retrieved,prelude+1 block xT+coda,16/16,16/32
+width,768,576,2304,not retrieved,configurable,384,384
+attention,MHA,GQA 9/3,gated GQA 24/8 + sliding window,not retrieved,MLA or GQA,GQA 6/2,GQA 6/2
+positions,learned absolute,RoPE,relative-position bias,not retrieved,RoPE,RoPE 10k,RoPE 10k
+ffn,GELU 4x,SwiGLU 2.67x,MoE top-8 of 128,not retrieved,MoE,SwiGLU 2.5x,SwiGLU 2.5x
+pass_state,-,-,restart + messages,carry + stable injection,carry + injection,-,restart + messages
+attention_residuals,no,no,block (6 layers),no,no,no,block (4 layers)
+vocab,50304,49152,201024,not retrieved,32000 default,16384,16384
+logit_softcap,no,no,30,not retrieved,no,30,30
+schedule,cosine,WSD 20% linear,not retrieved,not retrieved,cosine,WSD 20% 1-sqrt,WSD 20% 1-sqrt
+weight_decay,0.1,0.01,not retrieved,not retrieved,0.1,0.01,0.01
+precision,bf16 or fp16+scaler,bf16,NVFP4/MXFP8,not retrieved,bf16/fp16 (no scaler),fp16+scaler,fp16+scaler
