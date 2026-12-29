@@ -86,11 +86,12 @@ class WindowLoader:
     byte mixture fetched (≈80/15/5). Add block interleaving if sources are fetched unevenly.
     """
 
-    def __init__(self, shard_dir: str | Path, split: str, ctx: int, seed: int = 1337, shuffle: bool = True):
+    def __init__(self, shard_dir: str | Path, split: str, ctx: int, seed: int = 1337, shuffle: bool = True,
+                 source: str | None = None):
         shard_dir = Path(shard_dir)
         manifest = json.loads((shard_dir / "data_manifest.json").read_text())
         self.manifest, self.ctx = manifest, ctx
-        shards = [s for s in manifest["shards"] if s["split"] == split]
+        shards = [s for s in manifest["shards"] if s["split"] == split and source in (None, s["source"])]
         if not shards:
             raise FileNotFoundError(f"no {split} shards in {shard_dir}")
         self.maps, pairs = [], []
