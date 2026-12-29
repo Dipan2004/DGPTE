@@ -1,0 +1,168 @@
+"""Model tests (TESTING_STRATEGY.md). Random token ids are used only to test mechanics, never as training data.
+Run subsets with `-k standard` (S0/S1/R32) or `-k loop` (L-arms)."""
+import io
+import math
+
+import pytest
+import torch
+
+from dgpt import model as M
+
+CTX = 32
+STANDARD = ["S0", "S1", "R32"]
+LOOP = ["L1", "L1b", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9"]
+
+
+def ids(b=2, t=CTX, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    return torch.randint(16, 16384, (b, t), generator=g)
+
+
+def small(arm, **kw):
+    torch.manual_seed(0)
+    return M.build(arm, context_length=CTX, **kw)
+
+
+def params_match(arm):
+    assert small(arm).num_params() == M.expected_params(arm)
+
+
+@pytest.mark.parametrize("arm", STANDARD)
+def test_standard_params_match_calculator(arm):
+    params_match(arm)
+
+
+@pytest.mark.parametrize("arm", LOOP)
+def test_loop_params_match_calculator(arm):
+    params_match(arm)
+
+
+def initial_loss_and_grads(arm):
+    m = small(arm)
+    x = ids()
+    loss = m(x, x.roll(-1, 1))
+    assert abs(loss.item() - math.log(16384)) < 0.3, loss.item()
+    loss.backward()
+    missing = [n for n, p in m.named_parameters() if p.grad is None or not torch.isfinite(p.grad).all()]
+    assert not missing, missing
+
+
+@pytest.mark.parametrize("arm", ["S0", "S1"])
+def test_standard_initial_loss_and_backward(arm):
+    initial_loss_and_grads(arm)
+
+
+@pytest.mark.parametrize("arm", ["L1", "L1b", "L6", "L9"])
+def test_loop_initial_loss_and_backward(arm):
+    initial_loss_and_grads(arm)
+
+
+def causal(arm):
+    m = small(arm).eval()
+    x = ids(1)
+    t = 10
+    y = x.clone()
+    y[0, t + 1:] = (y[0, t + 1:] + 7) % 16000 + 16
+    with torch.no_grad():
+        a, b = m(x), m(y)
+    assert torch.allclose(a[0, :t + 1], b[0, :t + 1], atol=1e-5)
+    assert not torch.allclose(a[0, t + 1:], b[0, t + 1:])
+
+
+@pytest.mark.parametrize("arm", ["S0", "S1"])
+def test_standard_causality(arm):
+    causal(arm)
+
+
+@pytest.mark.parametrize("arm", ["L1", "L1b", "L6", "L7", "L9"])
+def test_loop_causality(arm):
+    causal(arm)
+
+
+def test_loop_shared_core_is_one_module_list():
+    m = small("L6")
+    layers = list(m.prelude) + list(m.core) + list(m.coda)
+    assert len({id(l) for l in layers}) == 16 and len(m.core) == 8
+    assert m.apps == 32
+
+
+def test_loop_gate_closed_at_init_messages_change_nothing():
+    m = small("L6").eval()
+    x = ids(1)
+    with torch.no_grad():
+        with_msgs = m(x)
+        saved, m.msgs = m.msgs, None
+        without = m(x)
+        m.msgs = saved
+    assert torch.allclose(with_msgs, without, atol=1e-5)
+
+
+def test_loop_attnres_uniform_mix_at_init():
+    mix = M.AttnResMix(16, 1e-5)
+    a, b = torch.randn(2, 3, 16), torch.randn(2, 3, 16)
+    assert torch.allclose(mix([a]), M.rms(a), atol=1e-6)
+    assert torch.allclose(mix([a, b]), (M.rms(a) + M.rms(b)) / 2, atol=1e-6)
+
+
+def grad_ckpt_equivalent(arm):
+    x = ids()
+    out = []
+    for ck in (False, True):
+        m = small(arm, )
+        m.grad_ckpt = ck
+        loss = m(x, x.roll(-1, 1))
+        loss.backward()
+        out.append((loss.item(), torch.cat([p.grad.flatten() for p in m.parameters()])))
+    assert abs(out[0][0] - out[1][0]) < 1e-5
+    assert torch.allclose(out[0][1], out[1][1], atol=1e-6)
+
+
+def test_standard_activation_checkpointing_equivalent():
+    grad_ckpt_equivalent("S0")
+
+
+def test_loop_activation_checkpointing_equivalent():
+    grad_ckpt_equivalent("L6")
+
+
+def update_reload_generate(arm):
+    m = small(arm)
+    opt = torch.optim.AdamW(m.param_groups(0.01), lr=1e-3)
+    x = ids()
+    before = [p.detach().clone() for p in m.parameters()]
+    losses = []
+    for _ in range(3):  # three steps on one batch: loss must fall
+        loss = m(x, x.roll(-1, 1))
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        losses.append(loss.item())
+    assert losses[-1] < losses[0]
+    assert sum(not torch.equal(a, b) for a, b in zip(before, m.parameters())) > 0.9 * len(before) - 60
+    buf = io.BytesIO()
+    torch.save({"model": m.state_dict(), "opt": opt.state_dict()}, buf)
+    buf.seek(0)
+    m2 = small(arm)
+    sd = torch.load(buf, weights_only=True)
+    m2.load_state_dict(sd["model"])
+    m.eval(), m2.eval()
+    with torch.no_grad():
+        assert torch.equal(m(x), m2(x))
+    out = m2.generate(x[:1, :5], max_new=8, temperature=0.8, top_k=20, eos=None)
+    assert out.shape == (1, 13) and int(out.max()) < 16384
+    greedy = m2.generate(x[:1, :5], max_new=4, temperature=0, eos=None)
+    assert torch.equal(greedy, m2.generate(x[:1, :5], max_new=4, temperature=0, eos=None))
+
+
+def test_standard_update_reload_generate():
+    update_reload_generate("S0")
+
+
+def test_loop_update_reload_generate():
+    update_reload_generate("L6")
+
+
+def test_loop_fewer_passes_runs():
+    m = small("L6").eval()
+    with torch.no_grad():
+        assert m(ids(1), passes=2).shape == (1, CTX, 16384)
