@@ -1,0 +1,14 @@
+{
+  "source": "finemath",
+  "repo": "HuggingFaceTB/finemath",
+  "revision": "e92b25a616738fe95dc186b64dfb19f9c8525594",
+  "folder": "finemath-4plus",
+  "files": [
+    "finemath-4plus/train-00000-of-00064.parquet"
+  ],
+  "rows": 256,
+  "bytes": 1300303,
+  "target_bytes": 1000000,
+  "license": "odc-by",
+  "row_id_format": "<parquet file>:<row index>"
+}

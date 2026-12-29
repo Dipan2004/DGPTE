@@ -1,0 +1,10 @@
+{
+  "bytes": 14986486,
+  "bytes_per_token": 4.168309580821169,
+  "decode_MB_per_s_single_thread": 105.44707306965148,
+  "docs": 3184,
+  "encode_MB_per_s": 125.89295329779951,
+  "encode_Mtok_per_s": 30.202400003360175,
+  "threads": 12,
+  "tokens": 3595339
+}

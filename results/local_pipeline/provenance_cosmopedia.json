@@ -1,0 +1,14 @@
+{
+  "source": "cosmopedia",
+  "repo": "HuggingFaceTB/smollm-corpus",
+  "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+  "folder": "cosmopedia-v2",
+  "files": [
+    "cosmopedia-v2/train-00000-of-00104.parquet"
+  ],
+  "rows": 1024,
+  "bytes": 3880034,
+  "target_bytes": 3000000,
+  "license": "odc-by",
+  "row_id_format": "<parquet file>:<row index>"
+}

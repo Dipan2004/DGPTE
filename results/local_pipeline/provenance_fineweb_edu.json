@@ -1,0 +1,14 @@
+{
+  "source": "fineweb_edu",
+  "repo": "HuggingFaceTB/smollm-corpus",
+  "revision": "3ba9d605774198c5868892d7a8deda78031a781f",
+  "folder": "fineweb-edu-dedup",
+  "files": [
+    "fineweb-edu-dedup/train-00000-of-00234.parquet"
+  ],
+  "rows": 3584,
+  "bytes": 16584918,
+  "target_bytes": 16000000,
+  "license": "odc-by",
+  "row_id_format": "<parquet file>:<row index>"
+}

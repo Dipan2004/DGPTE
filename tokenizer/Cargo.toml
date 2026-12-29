@@ -1,0 +1,25 @@
+[package]
+name = "dgpt-tokenizer"
+version = "0.1.0"
+edition = "2024"
+description = "DGPT Rust-first tokenizer and data preprocessing (D11 architecture C)"
+
+[lib]
+name = "dgpt_tokenizer"
+
+[[bin]]
+name = "dgpt-tok"
+path = "src/main.rs"
+
+[dependencies]
+# D11: upstream 0.22.2 trains (the last release with trainers), 1.0.1 encodes/decodes. Pinned exactly.
+tokenizers = "=1.0.1"
+tk022 = { package = "tokenizers", version = "=0.22.2", default-features = false, features = ["onig"] }
+hex = "0.4.3"
+rayon = "1.12.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+
+[profile.release]
+debug = false

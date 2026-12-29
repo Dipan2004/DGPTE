@@ -1,0 +1,9 @@
+{
+  "bytes_per_token": 4.762485779294653,
+  "docs": 41,
+  "docs_with_out_of_range_ids": 0,
+  "empty_input_tokens": 0,
+  "literal_specials_are_text": true,
+  "roundtrip_failures": 0,
+  "vocab_size": 16384
+}

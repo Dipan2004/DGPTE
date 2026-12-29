@@ -1,0 +1,56 @@
+{
+  "artifacts": {
+    "merges.txt": "7de8bd7ef0a07980251217451a6529c3f624ebceb9ece445e156458eb93d7e3a",
+    "tokenizer.json": "834ae7ab7bd2a90f32a40fe1f259544abcfb0d0238d3aef7fea8e3dde690ea7a",
+    "vocab.json": "abf7b6687604889d6e63d31438eb901017f0a85c02ed6d19e1ac94bfb13bcc8f"
+  },
+  "engines": {
+    "encode_decode": "tokenizers 1.0.1",
+    "train": "tokenizers 0.22.2"
+  },
+  "sample": {
+    "per_file": {
+      "train_cosmopedia.jsonl": {
+        "bytes": 3535305,
+        "docs": 930,
+        "quota_bytes": 100000000
+      },
+      "train_finemath.jsonl": {
+        "bytes": 1205549,
+        "docs": 228,
+        "quota_bytes": 100000000
+      },
+      "train_fineweb_edu.jsonl": {
+        "bytes": 14986486,
+        "docs": 3184,
+        "quota_bytes": 100000000
+      }
+    },
+    "sample_sha256": "b0da278432afba43cec773762d8d78eaefb545c4b71ac11f3e17bae06997e5d8",
+    "seed": 1337
+  },
+  "seed": 1337,
+  "special_ids_0_15": true,
+  "special_tokens": [
+    "<|endoftext|>",
+    "<|im_start|>",
+    "<|im_end|>",
+    "<|pad|>",
+    "<|reserved_0|>",
+    "<|reserved_1|>",
+    "<|reserved_2|>",
+    "<|reserved_3|>",
+    "<|reserved_4|>",
+    "<|reserved_5|>",
+    "<|reserved_6|>",
+    "<|reserved_7|>",
+    "<|reserved_8|>",
+    "<|reserved_9|>",
+    "<|reserved_10|>",
+    "<|reserved_11|>"
+  ],
+  "threads": 12,
+  "train_seconds": 4.9560446,
+  "vocab_size": 16384,
+  "vocab_size_requested": 16384
+}

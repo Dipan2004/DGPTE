@@ -1,0 +1,91 @@
+{
+  "eos_id": 0,
+  "format": "uint16 little-endian, documents separated by EOS id 0",
+  "shards": [
+    {
+      "docs": 51,
+      "file": "test_cosmopedia_000.bin",
+      "sha256": "bc45686cec261b1cd4bd8a87da1f323a5cf7a75f603142edee8b59ee7dd13278",
+      "source": "cosmopedia",
+      "split": "test",
+      "tokens": 38453
+    },
+    {
+      "docs": 15,
+      "file": "test_finemath_000.bin",
+      "sha256": "91c9cb82a747e856744fd30c2a79630a0c23363b9d25eab103253a800a4f9a1d",
+      "source": "finemath",
+      "split": "test",
+      "tokens": 17640
+    },
+    {
+      "docs": 209,
+      "file": "test_fineweb_edu_000.bin",
+      "sha256": "928ea40472ccbac40380ca65cc5fc86be0ca4f92117758397de0e52f86d0b88b",
+      "source": "fineweb_edu",
+      "split": "test",
+      "tokens": 210303
+    },
+    {
+      "docs": 930,
+      "file": "train_cosmopedia_000.bin",
+      "sha256": "94ac91ef0e60d189553d92096865e25b07e9449005fe9c941ae3cd78671a7850",
+      "source": "cosmopedia",
+      "split": "train",
+      "tokens": 742744
+    },
+    {
+      "docs": 228,
+      "file": "train_finemath_000.bin",
+      "sha256": "09c677265f71462c51f8cca09b6d29b3531830d094443272ce84bb18390809f1",
+      "source": "finemath",
+      "split": "train",
+      "tokens": 382105
+    },
+    {
+      "docs": 3184,
+      "file": "train_fineweb_edu_000.bin",
+      "sha256": "ffd55362e7ee4ead594abad52456c72518e5109edbd36f9889877c6f1b6c1c5e",
+      "source": "fineweb_edu",
+      "split": "train",
+      "tokens": 3598523
+    },
+    {
+      "docs": 41,
+      "file": "val_cosmopedia_000.bin",
+      "sha256": "8eaf23ece38d27981e7eab1b79c10361e28d7914e5ce71afe8f8e3424847abbf",
+      "source": "cosmopedia",
+      "split": "val",
+      "tokens": 35201
+    },
+    {
+      "docs": 13,
+      "file": "val_finemath_000.bin",
+      "sha256": "e39ec3c75538a35e29c06a391c65a0b4c80d952a1ddfa8362ca9224f04740398",
+      "source": "finemath",
+      "split": "val",
+      "tokens": 15381
+    },
+    {
+      "docs": 191,
+      "file": "val_fineweb_edu_000.bin",
+      "sha256": "6d28e29b01897945c3b90c18e5a93552cd47ab0ce16f0b156de5f42bdd4f1a14",
+      "source": "fineweb_edu",
+      "split": "val",
+      "tokens": 177753
+    }
+  ],
+  "tokenizer_sha256": "834ae7ab7bd2a90f32a40fe1f259544abcfb0d0238d3aef7fea8e3dde690ea7a",
+  "tokens_by_split_source": {
+    "test/cosmopedia": 38453,
+    "test/finemath": 17640,
+    "test/fineweb_edu": 210303,
+    "train/cosmopedia": 742744,
+    "train/finemath": 382105,
+    "train/fineweb_edu": 3598523,
+    "val/cosmopedia": 35201,
+    "val/finemath": 15381,
+    "val/fineweb_edu": 177753
+  },
+  "vocab_size": 16384
+}

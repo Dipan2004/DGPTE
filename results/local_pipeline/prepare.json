@@ -1,0 +1,71 @@
+{
+  "dedup": "exact sha256 of lowercased, whitespace-collapsed text; priority = input order",
+  "min_chars": 200,
+  "sources": {
+    "cosmopedia": {
+      "input_docs": 1024,
+      "invalid_lines": 0,
+      "kept": {
+        "test": {
+          "bytes": 177100,
+          "docs": 51
+        },
+        "train": {
+          "bytes": 3535305,
+          "docs": 930
+        },
+        "val": {
+          "bytes": 167449,
+          "docs": 41
+        }
+      },
+      "removed_exact_duplicate": 0,
+      "removed_short": 2,
+      "removed_wrong_source": 0
+    },
+    "finemath": {
+      "input_docs": 256,
+      "invalid_lines": 0,
+      "kept": {
+        "test": {
+          "bytes": 55472,
+          "docs": 15
+        },
+        "train": {
+          "bytes": 1205549,
+          "docs": 228
+        },
+        "val": {
+          "bytes": 39282,
+          "docs": 13
+        }
+      },
+      "removed_exact_duplicate": 0,
+      "removed_short": 0,
+      "removed_wrong_source": 0
+    },
+    "fineweb_edu": {
+      "input_docs": 3584,
+      "invalid_lines": 0,
+      "kept": {
+        "test": {
+          "bytes": 854583,
+          "docs": 209
+        },
+        "train": {
+          "bytes": 14986486,
+          "docs": 3184
+        },
+        "val": {
+          "bytes": 743849,
+          "docs": 191
+        }
+      },
+      "removed_exact_duplicate": 0,
+      "removed_short": 0,
+      "removed_wrong_source": 0
+    }
+  },
+  "test_frac": 0.05,
+  "val_frac": 0.05
+}
