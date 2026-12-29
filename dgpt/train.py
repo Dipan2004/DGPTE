@@ -114,6 +114,24 @@ def restore_rng(path: Path):
         torch.cuda.set_rng_state_all(r["cuda"])
 
 
+def _lock_run(out: Path):
+    """Exclusive, non-blocking lock on <run>/train.lock, released automatically when the process exits or dies.
+    ponytail: POSIX only (fcntl); on Windows (local CPU tests) there is no lock."""
+    try:
+        import fcntl
+    except ImportError:
+        return None
+    f = open(out / "train.lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(f"another trainer is already running on {out} (still training in the background?). "
+                 "Wait for it to finish, or stop it with: pkill -f dgpt.train")
+    f.write(str(os.getpid()))
+    f.flush()
+    return f
+
+
 def git_commit() -> str:
     try:
         return subprocess.run(["git", "rev-parse", "HEAD"], cwd=M.ROOT, capture_output=True, text=True).stdout.strip()
@@ -148,6 +166,7 @@ def train(a) -> dict:
     ckdir = out / "ckpt"
     out.mkdir(parents=True, exist_ok=True)
     random.seed(a.seed), np.random.seed(a.seed), torch.manual_seed(a.seed)
+    lock = _lock_run(out)   # one trainer per run directory (an orphaned trainer must not be joined by a second)
 
     overrides = {"context_length": a.ctx} if a.ctx else {}
     model = M.build(a.arm, grad_ckpt=a.grad_ckpt, **overrides).to(dev)
