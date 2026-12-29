@@ -30,10 +30,34 @@ Real documents downloaded with `python -m dgpt.data fetch artifacts/local/raw 20
 - `tests/test_data.py` (WindowLoader): 3/3 pass.
 - Results: `results/local_pipeline/`.
 
-### M3 — Models (Standard S0, Loop L6 + arms) — TODO
-### M4 — Trainer, checkpoint/resume — TODO
-### M5 — Notebook stages in DGPT1.ipynb — PARTIAL: 20 cells appended (Stages 0-8; 0-4 implemented, 5-8 print PENDING). Not yet executed on Colab.
-### M6 — GPU smoke test and pilots on T4 — BLOCKED until code is on GitHub (Colab cannot see local files)
+### M3 — Models (`dgpt/model.py`) — DONE on CPU, GPU check pending (Stage 5/6)
+- One `DGPT` class: Standard (S0, S1, R32) and Loop (L1, L1b, L2-L9). Unique parameters equal the Phase 0 calculator for
+  all 13 arms (S0 30,292,352; L6 30,736,256 = +1.47%).
+- `tests/test_model.py` 34/34 (CPU): params, initial loss ≈ ln 16,384, backward reaches every parameter, causality
+  perturbation, closed message gate at init (L6 output identical without messages), AttnRes uniform init, single shared
+  core, activation checkpointing gives identical loss/grads, optimizer update, save/reload identical logits, generation.
+- Engineering defaults (not fixed by the docs): AttnRes stack output = residual stream; Parcae init Ā = 0.5, B̄ = 0.5;
+  no KV cache in generation (recompute).
+
+### M4 — Trainer and evaluation (`dgpt/train.py`, `dgpt/evaluate.py`, `dgpt/mirror.py`) — DONE on CPU
+- `tests/test_train.py` 4/4: WSD schedule; interrupted (`--stop-after 2`) + auto-resumed run is bitwise identical to an
+  uninterrupted run for S0 and L6; corrupt newest checkpoint → falls back to previous verified one; schedule change refused.
+- CPU real-data mechanics check (6 steps S0, 3 steps L6, ctx 128): loss falls, val bpb logged, evaluation reloads and
+  generates. Not a training result.
+
+### M5 — Colab notebook `DGPT1.ipynb` — Stages 0-4 PASS on Colab T4 (2026-12-29, commit a754152)
+- Stage 0: Tesla T4 14.56 GiB, torch 2.14.1+cu130, CUDA 13.0, 2 CPU cores, 12.7 GiB RAM, rustc 1.101.0.
+- Stage 1: **Drive mount failed** over the VS Code Colab connection ("credentials propagation unsuccessful") →
+  non-persistent /content. Fix: Stage 2b mirrors artifacts to a private HF Hub repo (D7). Not yet run.
+- Stage 2: cargo build --release 2m53s on Linux; cargo test 7/7 pass.
+- Stage 3: 401 MB real text (fineweb-edu-dedup 67,328 docs / cosmopedia-v2 16,128 / finemath-4plus 4,096);
+  removed 31 short + 2 exact duplicates; tokenizer 16,384 trained in 78 s on 2 threads on a 200 MB train-only sample,
+  retrain identical (sha 5d12018e…); val round-trip failures 0; bytes/token web 4.12, Cosmopedia 4.74, FineMath 2.89;
+  encode 57.8 MB/s (2 threads), decode 128 MB/s.
+- Stage 4: train 95,229,338 tokens (79.8/13.1/7.1%), val 1,076,057, test 968,936; 92,996 train windows; loader tests 3/3.
+- Stages 2b, 5-8 rewritten with real code (this commit); not yet executed on Colab.
+
+### M6 — GPU smoke tests and pilots on T4 — TODO (next notebook run)
 
 ## Blockers
-- GitHub remote URL not yet provided; the notebook clones the repository from GitHub.
+- None for code. Persistence across Colab runtimes needs an HF write token (Stage 2b) because Drive cannot mount.
