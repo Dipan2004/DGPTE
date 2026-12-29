@@ -1,0 +1,8 @@
+# DGPT training/runtime dependencies (Colab: torch is preinstalled and deliberately not pinned here,
+# so the runtime's CUDA build is kept; the version used is recorded by Stage 0 in logs/env_stage0.json).
+numpy>=1.26
+PyYAML>=6.0
+pyarrow>=15
+huggingface_hub>=0.30
+tokenizers>=0.22.2
+pytest>=8
