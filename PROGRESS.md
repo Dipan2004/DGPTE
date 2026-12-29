@@ -105,5 +105,25 @@ Full analysis: `reports/S0_L6_COMPARATIVE_ANALYSIS.md`.
   FineWeb-Edu 6.117 → 5.105; mixture-weighted estimate 6.163 → 5.115 (bpb 2.157 → 1.790).
 - L6 loss vs passes (Cosmopedia): 1: 5.450, 2: 5.205, 3: 5.182, 4: 5.187.
 
+### M9 — Priority 1: corrected profiler on T4 (commit 2f54142) — DONE
+Report copied to `results/profiling/profile_report_T4_commit2f54142.md` (also persisted to the HF mirror).
+Measured (one micro-step, ctx 1024, fp16 autocast, fused AdamW):
+
+| | S0 mb16 | S0 mb8 | L6 mb8 |
+|---|---|---|---|
+| forward / backward / optimizer ms | 236.7 / 540.3 / 6.4 | 122.2 / 279.6 / 6.3 | 440.7 / 948.3 / 6.5 |
+| kernel time vs wall ms | 796.2 / 783.4 | 412.6 / 408.2 | 1392.9 / 1395.6 |
+| kernel launches / step (per token) | 3,486 (0.213) | 3,362 (0.410) | 15,247 (1.861) |
+| elementwise / copy / reduction / gemm / attention, µs per token | 20.2 / 8.1 / 4.5 / 8.7 / 6.4 | 20.3 / 8.4 / 4.8 / 9.1 / 6.6 | 100.0 / 20.6 / 18.1 / 17.5 / 12.6 |
+
+- Micro-batch confound is negligible: S0 mb8 vs mb16 = 1.04x per token.
+- GPU busy ≈ 100% for all three → not launch-bound (L6 average kernel ≈ 91 µs).
+- L6 GEMM and attention time per token = 2.0x S0 (matches 32 vs 16 layer applications); elementwise 4.95x,
+  reductions 4.0x, copies 2.5x. Elementwise+copy+reduction = 81.6% of L6 kernel time (S0: 67.6%).
+- Labelled forward ops: attnres_mix 99.1 ms (64 calls), msg_read 36.8 ms (32), msg_gate 54.8 ms (32) = 190.7 ms,
+  43% of L6 forward. msg_read+msg_gate 91.6 ms agrees with the region-derived 91.3 ms.
+- [Hypothesis, supported by kernel durations] the dominant kernels are bandwidth-bound: ~90-100 µs each ≈ one read+write
+  pass over a 12.6 MB fp32 B×T×d tensor at the T4's ~320 GB/s.
+
 ## Blockers
 - None for code. Persistence across Colab runtimes needs an HF write token (Stage 2b) because Drive cannot mount.
