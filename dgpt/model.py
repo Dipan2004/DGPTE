@@ -104,8 +104,20 @@ class SwiGLU(nn.Module):
         return self.down(F.silu(self.gate(h)) * self.up(h))
 
 
+def _mix(normed: list[torch.Tensor], q: torch.Tensor) -> torch.Tensor:
+    """softmax_s(v_s · q) weighted sum of already RMS-normalised sources (same position only, fp32).
+    Memory: q is pre-multiplied (γ⊙w) and the sum is a running sum, so autograd keeps only the shared v_s and small
+    weights. Elementwise (v * q).sum(-1), not v @ q: autocast would run a matmul in fp16; mixing stays fp32."""
+    w = torch.softmax(torch.stack([(v * q).sum(-1) for v in normed]), 0)   # S,B,T
+    out = w[0].unsqueeze(-1) * normed[0]
+    for i in range(1, len(normed)):
+        out = out + w[i].unsqueeze(-1) * normed[i]
+    return out
+
+
 class AttnResMix(nn.Module):
-    """Block Attention Residual input mix for one sublayer: softmax over sources of w·(γ⊙rms(v)), values rms(v)."""
+    """Block Attention Residual input mix for one sublayer: softmax over sources of w·(γ⊙rms(v)), values rms(v).
+    Takes sources already normalised with `rms` (each block is normalised once and reused)."""
 
     def __init__(self, d: int, eps: float):
         super().__init__()
@@ -113,10 +125,8 @@ class AttnResMix(nn.Module):
         self.key_norm = RMSNorm(d, eps)
         self.eps = eps
 
-    def forward(self, sources: list[torch.Tensor]) -> torch.Tensor:
-        v = torch.stack([rms(s, self.eps) for s in sources])                    # S,B,T,d fp32
-        w = torch.softmax((v * self.key_norm.weight * self.query).sum(-1), 0)   # S,B,T (same position only)
-        return (w.unsqueeze(-1) * v).sum(0)
+    def forward(self, normed: list[torch.Tensor]) -> torch.Tensor:
+        return _mix(normed, self.key_norm.weight * self.query)
 
 
 class Layer(nn.Module):
@@ -142,13 +152,14 @@ class Layer(nn.Module):
         h = self.ffn_norm(x)
         return x + self.ffn(msg.ffn_input(h) if msg is not None else h)
 
-    def forward_attnres(self, sources, partial, stream, cos, sin, msg=None):
-        """AttnRes mode: each sublayer input mixes `sources + [partial]`; outputs accumulate in partial and stream."""
-        src = sources + ([partial] if partial is not None else [])
+    def forward_attnres(self, sources_n, partial, stream, cos, sin, msg=None):
+        """AttnRes mode: each sublayer input mixes the normalised `sources_n` plus rms(partial); outputs accumulate
+        in partial (current block) and stream (residual-equivalent state)."""
+        src = sources_n + ([rms(partial)] if partial is not None else [])
         o = self._attn(self.attn_norm(self.mix_attn(src)), cos, sin, msg).float()
         partial = o if partial is None else partial + o
         stream = stream + o
-        h = self.ffn_norm(self.mix_ffn(sources + [partial]))
+        h = self.ffn_norm(self.mix_ffn(sources_n + [rms(partial)]))
         o = self.ffn(msg.ffn_input(h) if msg is not None else h).float()
         return partial + o, stream + o
 
@@ -189,17 +200,16 @@ class MessageSites(nn.Module):
         self.key_gains = nn.Parameter(torch.ones(sites, d))
         self.gates = nn.ModuleList(Controller(d, rank, eps) if gate == "lowrank" else VectorGate(d) for _ in range(sites))
 
-    def read(self, j, bank_v):  # bank_v: S,B,T,d, RMS-normalised, fp32
-        w = torch.softmax((bank_v * self.key_gains[j] * self.queries[j]).sum(-1), 0)
-        return (w.unsqueeze(-1) * bank_v).sum(0)
+    def read(self, j, bank_n):  # bank_n: list of RMS-normalised fp32 states of the previous pass
+        return _mix(bank_n, self.key_gains[j] * self.queries[j])
 
 
 class BoundMessages:
     """One core layer's message hook for one pass (a fresh object per pass, so recomputation under activation
     checkpointing sees the bank of the right pass)."""
 
-    def __init__(self, sites: MessageSites, bank_v: torch.Tensor):
-        self.s, self.bank_v = sites, bank_v
+    def __init__(self, sites: MessageSites, bank_n: list[torch.Tensor]):
+        self.s, self.bank_v = sites, bank_n
 
     def _inject(self, j, h):
         return self.s.gates[j](h, self.s.read(j, self.bank_v))
@@ -276,61 +286,63 @@ class DGPT(nn.Module):
             return checkpoint(fn, *args, use_reentrant=False)
         return fn(*args)
 
-    def _segment(self, layers, x, cos, sin, fixed=None, partial=None, msgs=None, snapshot=None):
-        """Plain mode → (x, snapshots every `snapshot` layers). AttnRes mode → (stream, blocks of this segment)."""
+    def _segment(self, layers, x, cos, sin, fixed_n=None, partial=None, msgs=None, snapshot=None):
+        """Plain mode → (x, snapshots every `snapshot` layers, None).
+        AttnRes mode → (stream, blocks of this segment, the same blocks RMS-normalised once)."""
         if not self.attnres:
             snaps = []
             for i, layer in enumerate(layers):
                 x = self._call(layer, x, cos, sin, msgs[i] if msgs else None)
                 if snapshot and (i + 1) % snapshot == 0:
                     snaps.append(x)
-            return x, snaps
-        stream, blocks = x.float(), []
+            return x, snaps, None
+        stream, blocks, blocks_n = x.float(), [], []
         for i, layer in enumerate(layers):
-            partial, stream = self._call(layer.forward_attnres, fixed + blocks, partial, stream, cos, sin,
+            partial, stream = self._call(layer.forward_attnres, fixed_n + blocks_n, partial, stream, cos, sin,
                                          msgs[i] if msgs else None)
             if (i + 1) % self.block == 0:
                 blocks.append(partial)
+                blocks_n.append(rms(partial))
                 partial = None
         if partial is not None:
             blocks.append(partial)
-        return stream, blocks
+            blocks_n.append(rms(partial))
+        return stream, blocks, blocks_n
 
     def hidden(self, ids: torch.Tensor, passes: int | None = None) -> torch.Tensor:
         T = ids.shape[1]
         cos, sin = self.cos[:T], self.sin[:T]
         x = self.embed(ids)
-        emb = x.float()
+        emb_n = [rms(x)] if self.attnres else None
         if self.m["type"] == "standard":
-            x, _ = self._segment(self.layers, x, cos, sin, fixed=[emb])
+            x, _, _ = self._segment(self.layers, x, cos, sin, fixed_n=emb_n)
             return self.final_norm(x)
-        x, pre_blocks = self._segment(self.prelude, x, cos, sin, fixed=[emb])
+        x, _, pre_n = self._segment(self.prelude, x, cos, sin, fixed_n=emb_n)
         e = self.prelude_norm(x) if hasattr(self, "prelude_norm") else x.float()
-        fixed = [emb] + pre_blocks
-        pass_blocks, prev_bank, h = [], None, e
+        fixed_n = emb_n + pre_n if self.attnres else None
+        pass_n, prev_bank, h = [], None, e
         for p in range(passes or self.passes):
             z = e if self.state == "restart" else h          # carry / parcae continue from the previous state
             if hasattr(self, "pass_emb"):
                 z = z + self.pass_emb[min(p, self.passes - 1)]
             msgs = None
             if self.msgs is not None and prev_bank is not None:
-                bank_v = torch.stack([rms(b) for b in prev_bank])
-                msgs = [BoundMessages(s, bank_v) for s in self.msgs]
+                msgs = [BoundMessages(s, prev_bank) for s in self.msgs]
             if self.attnres:   # restart: partial reset to z; carry: partial reset to the previous final state (= z)
-                out, blocks = self._segment(self.core, z, cos, sin, fixed=fixed, partial=z.float(), msgs=msgs)
-                bank = [z.float()] + blocks
-                pass_blocks += blocks
+                out, _, blocks_n = self._segment(self.core, z, cos, sin, fixed_n=fixed_n, partial=z.float(), msgs=msgs)
+                bank = [rms(z)] + blocks_n            # bank stored normalised: pass input + every 4 core layers
+                pass_n += blocks_n
             else:
-                out, snaps = self._segment(self.core, z, cos, sin, msgs=msgs,
-                                           snapshot=self.bank_every if self.msgs is not None else None)
-                bank = [z.float()] + [s.float() for s in snaps]
+                out, snaps, _ = self._segment(self.core, z, cos, sin, msgs=msgs,
+                                              snapshot=self.bank_every if self.msgs is not None else None)
+                bank = [rms(z)] + [rms(s) for s in snaps] if self.msgs is not None else None
             if self.state == "parcae":   # h <- Ā⊙h + B̄⊙e + R(h), R = core output − core input (no double count)
                 dt = self.log_dt.exp()
                 h = torch.exp(-dt * self.log_A.exp()) * h + dt * self.B * e + (out - z)
             else:
                 h = out
             prev_bank = bank
-        x, _ = self._segment(self.coda, h, cos, sin, fixed=fixed + pass_blocks if self.attnres else None)
+        x, _, _ = self._segment(self.coda, h, cos, sin, fixed_n=fixed_n + pass_n if self.attnres else None)
         return self.final_norm(x)
 
     def logits(self, x: torch.Tensor) -> torch.Tensor:
@@ -397,7 +409,7 @@ def build(arm: str = "S0", grad_ckpt: bool = False, **model_overrides) -> DGPT:
     return DGPT(cfg, grad_ckpt=grad_ckpt)
 
 
-def gpu_check(arm: str, shard_dir, micro_batch: int | None = None) -> dict:
+def gpu_check(arm: str, shard_dir, micro_batch: int | None = None, grad_ckpt: bool = False) -> dict:
     """Notebook Stages 5/6: build on CUDA, fp16 forward/backward/step on a real val batch, measure memory and time."""
     import time
 
@@ -405,7 +417,7 @@ def gpu_check(arm: str, shard_dir, micro_batch: int | None = None) -> dict:
 
     dev = "cuda"
     torch.manual_seed(0)
-    model = build(arm).to(dev)
+    model = build(arm, grad_ckpt=grad_ckpt).to(dev)
     mb = micro_batch or (16 if model.m["type"] == "standard" else 8)
     x, y = WindowLoader(shard_dir, "val", model.ctx, shuffle=False).batch(0, mb)
     x, y = x.to(dev), y.to(dev)
@@ -426,10 +438,31 @@ def gpu_check(arm: str, shard_dir, micro_batch: int | None = None) -> dict:
     dt = time.time() - t0
     n_changed = sum(not torch.equal(a, b.detach()) for a, b in zip(before, model.parameters()))
     r = {"arm": arm, "params": model.num_params(), "expected_params": expected_params(arm),
-         "micro_batch": mb, "ctx": model.ctx, "initial_loss": round(loss.item(), 4),
+         "micro_batch": mb, "grad_ckpt": grad_ckpt, "ctx": model.ctx, "initial_loss": round(loss.item(), 4),
          "ln_vocab": round(math.log(model.m["vocab_size"]), 4), "grad_norm": round(gn.item(), 4),
          "param_tensors_updated": f"{n_changed}/{len(before)}", "step_seconds_incl_warmup": round(dt, 3),
          "peak_mem_gib": round(torch.cuda.max_memory_allocated() / 2**30, 2)}
     assert r["params"] == r["expected_params"], r
     assert math.isfinite(r["initial_loss"]) and n_changed > 0, r
     return r
+
+
+def fit_check(arm: str, shard_dir, options=((8, False), (8, True), (4, True), (2, True))) -> dict:
+    """Run gpu_check with (micro_batch, activation checkpointing) options in order until one fits on the GPU.
+    The architecture and the global batch never change; a smaller micro-batch only means more accumulation."""
+    import gc
+
+    attempts = []
+    for mb, ck in options:
+        err = None
+        try:
+            r = gpu_check(arm, shard_dir, micro_batch=mb, grad_ckpt=ck)
+        except torch.OutOfMemoryError as e:
+            err = str(e).split(".")[0]
+        gc.collect()
+        torch.cuda.empty_cache()
+        if err is None:
+            return {**r, "attempts": attempts + [{"micro_batch": mb, "grad_ckpt": ck, "result": "ok"}]}
+        attempts.append({"micro_batch": mb, "grad_ckpt": ck, "result": "OOM: " + err})
+        print(f"{arm}: micro_batch={mb} grad_ckpt={ck} -> OOM, trying the next option", flush=True)
+    raise RuntimeError(f"{arm}: no option fits: {attempts}")

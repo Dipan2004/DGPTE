@@ -100,8 +100,8 @@ def test_loop_gate_closed_at_init_messages_change_nothing():
 def test_loop_attnres_uniform_mix_at_init():
     mix = M.AttnResMix(16, 1e-5)
     a, b = torch.randn(2, 3, 16), torch.randn(2, 3, 16)
-    assert torch.allclose(mix([a]), M.rms(a), atol=1e-6)
-    assert torch.allclose(mix([a, b]), (M.rms(a) + M.rms(b)) / 2, atol=1e-6)
+    assert torch.allclose(mix([M.rms(a)]), M.rms(a), atol=1e-6)
+    assert torch.allclose(mix([M.rms(a), M.rms(b)]), (M.rms(a) + M.rms(b)) / 2, atol=1e-6)
 
 
 def grad_ckpt_equivalent(arm):
@@ -166,3 +166,63 @@ def test_loop_fewer_passes_runs():
     m = small("L6").eval()
     with torch.no_grad():
         assert m(ids(1), passes=2).shape == (1, CTX, 16384)
+
+
+# ---------------------------------------------------------------- mixing equivalence (regression)
+def reference_mix(normed, q):
+    """The original (pre-optimisation) formula: stack the sources, logits (v·q), softmax over sources, weighted sum."""
+    v = torch.stack(normed)
+    w = torch.softmax((v * q).sum(-1), 0)
+    return (w.unsqueeze(-1) * v).sum(0)
+
+
+def logits_and_grads(arm, mix, monkeypatch):
+    """float64 forward+backward with non-zero AttnRes queries, message queries and gates (zero-init would hide errors)."""
+    monkeypatch.setattr(M, "_mix", mix)
+    torch.manual_seed(0)
+    m = M.build(arm, context_length=CTX)
+    with torch.no_grad():
+        g = torch.Generator().manual_seed(2)
+        for n, p in m.named_parameters():
+            if "query" in n or "queries" in n or ".gates." in n:
+                p.add_(torch.randn(p.shape, generator=g) * 0.5)
+    m = m.double()
+    m.cos, m.sin = m.cos.double(), m.sin.double()
+    x = ids()
+    loss = m(x, x.roll(-1, 1))
+    loss.backward()
+    with torch.no_grad():
+        out = m.eval()(x)
+    return out, torch.cat([p.grad.flatten() for p in m.parameters()])
+
+
+def mix_equivalent(arm, monkeypatch):
+    with monkeypatch.context() as mp:
+        mp.setattr(torch.Tensor, "float", lambda self, *a, **k: self.to(torch.float64))  # keep fp32 casts in float64
+        ref = logits_and_grads(arm, reference_mix, mp)
+        new = logits_and_grads(arm, M._mix, mp)
+    rel = lambda a, b: ((a - b).norm() / b.norm()).item()
+    assert rel(new[0], ref[0]) < 1e-10, rel(new[0], ref[0])
+    assert rel(new[1], ref[1]) < 1e-8, rel(new[1], ref[1])
+
+
+def test_mix_function_matches_reference_and_stays_fp32_under_autocast():
+    g = torch.Generator().manual_seed(0)
+    src = [M.rms(torch.randn(2, 5, 16, generator=g)) for _ in range(4)]
+    q = torch.randn(16, generator=g)
+    ref = reference_mix([s.double() for s in src], q.double())
+    assert torch.allclose(M._mix([s.double() for s in src], q.double()), ref, rtol=0, atol=1e-12)
+    with torch.autocast("cpu", dtype=torch.bfloat16):   # stands in for CUDA fp16 autocast
+        out = M._mix(src, q)
+    assert out.dtype == torch.float32
+    assert torch.allclose(out.double(), ref, atol=1e-5)
+
+
+@pytest.mark.parametrize("arm", ["S0", "S1"])
+def test_standard_mixing_equivalent_to_reference(arm, monkeypatch):
+    mix_equivalent(arm, monkeypatch)
+
+
+@pytest.mark.parametrize("arm", ["L1", "L3", "L4", "L5", "L6", "L7", "L8", "L9"])
+def test_loop_mixing_equivalent_to_reference(arm, monkeypatch):
+    mix_equivalent(arm, monkeypatch)

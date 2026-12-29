@@ -57,7 +57,17 @@ Real documents downloaded with `python -m dgpt.data fetch artifacts/local/raw 20
 - Stage 4: train 95,229,338 tokens (79.8/13.1/7.1%), val 1,076,057, test 968,936; 92,996 train windows; loader tests 3/3.
 - Stages 2b, 5-8 rewritten with real code (this commit); not yet executed on Colab.
 
-### M6 — GPU smoke tests and pilots on T4 — TODO (next notebook run)
+### M6 — GPU smoke tests on T4 — S0 PASS, L6 OOM → fixed, re-run pending
+- Stage 5 (S0, commit aff2c5c): params 30,292,352 = calculator; fp16 initial loss 9.746 (ln V 9.704); grad norm 9.35;
+  178/178 tensors updated; micro-batch 16 peak **6.99 GiB** (Phase 0 estimate 6.45). SDPA on sm 7.5: EFFICIENT and MATH
+  run, FLASH and cuDNN unavailable (resolves Phase 0 open item 3).
+- Stage 6 (L6, micro-batch 8): **CUDA OOM at 14.2 GiB** (estimate 9.55). Cause: AttnRes re-normalised and stacked every
+  source per sublayer and autograd kept extra copies. Fix (exact same math): normalise each block once, pre-multiplied
+  query, running sum. Saved activations L6 2.525 → 1.743 GiB/sequence (CPU fp32). Equivalence: float64 old-vs-new
+  logits identical, grads ≤ 3.4e-15; regression tests added (`results/equivalence/`). Found and fixed during review:
+  a matmul form of the logits would have run in fp16 under autocast; the elementwise form stays fp32 (tested).
+- Stage 6 now falls back mb 8 → 8 + activation checkpointing → 4 + ckpt → 2 + ckpt; Stage 7 uses the measured choice.
+- Tests: 52/52 Python + 7/7 Rust (CPU).
 
 ## Blockers
 - None for code. Persistence across Colab runtimes needs an HF write token (Stage 2b) because Drive cannot mount.
